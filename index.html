@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Wall Measure UX Lab v0.6</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0b0d;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
+.empty{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#ddd;padding:30px;pointer-events:none;line-height:1.45}
+.top{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);display:flex;justify-content:space-between;gap:8px;z-index:10;pointer-events:none}
+.badge{background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px);border-radius:999px;padding:8px 11px;font-size:12px;font-weight:900}
+.menuBtn{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:30;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:900;font-size:15px;padding:12px 16px;box-shadow:0 8px 30px #0008}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(248,250,252,.97);color:#111;border-radius:22px 22px 0 0;box-shadow:0 -8px 35px #0007;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);transform:translateY(calc(100% - 54px));transition:.22s;max-height:80vh;overflow:auto;touch-action:auto}
+.sheet.open{transform:translateY(0)}
+.handle{width:44px;height:5px;border-radius:999px;background:#9ca3af;margin:0 auto 10px}
+.head{height:34px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.title{font-size:15px;font-weight:900}.small{font-size:12px;color:#6b7280}
+.controls{display:grid;gap:11px;margin-top:12px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,.fileBtn{border:0;border-radius:13px;background:#111827;color:#fff;font-weight:850;font-size:14px;padding:10px 12px;display:inline-block}
+button.blue{background:#2563eb}button.gray{background:#6b7280}button.red{background:#dc2626}
+input[type=file]{display:none}.group{border-top:1px solid #e5e7eb;padding-top:10px}.groupTitle{font-size:13px;font-weight:950;margin-bottom:8px}
+.segment{display:grid;grid-template-columns:1fr 1fr;gap:8px}.segment button{background:#e5e7eb;color:#111}.segment button.active{background:#2563eb;color:#fff}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.check{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:750}.check input{width:18px;height:18px;accent-color:#2563eb}
+.rangeRow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;font-size:13px;margin:7px 0}input[type=range]{width:100%;accent-color:#2563eb}.value{font-weight:900;min-width:58px;text-align:right}
+.hint{font-size:12px;line-height:1.35;color:#4b5563}.list{display:flex;gap:6px;flex-wrap:wrap;max-height:70px;overflow:auto}.pill{background:#e5e7eb;border-radius:999px;padding:6px 9px;font-size:12px;font-weight:850}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="empty" id="empty">Открой меню снизу и загрузи фото стены</div>
+<div class="top"><div class="badge" id="zoomBadge">100%</div><div class="badge" id="modeBadge">Режим: монолит</div></div>
+<button class="menuBtn" id="menuBtn">Меню</button>
+<div class="sheet" id="sheet">
+  <div class="handle"></div>
+  <div class="head"><div><div class="title">Wall Measure UX Lab v0.6</div><div class="small">Выноски · лупа · магнит · автосторона</div></div><button class="gray" id="collapseBtn">Свернуть</button></div>
+  <div class="controls">
+    <div class="row"><label class="fileBtn" for="photoInput">Загрузить фото</label><input id="photoInput" type="file" accept="image/*"><button class="blue" id="fitBtn">Вписать</button><button class="red" id="clearBtn">Очистить</button></div>
+    <div class="group"><div class="groupTitle">Модель взаимодействия</div><div class="segment"><button id="modeMono" class="active">Монолит</button><button id="modeSplit">Плашка / точка</button></div><div class="hint" style="margin-top:7px">Монолит: касание плашки, линии или точки двигает всю выноску. Раздельно: плашка двигает подпись, точка меняет привязку.</div></div>
+    <div class="group"><div class="groupTitle">Эксперименты</div><div class="checks">
+      <label class="check"><input id="optLoupe" type="checkbox" checked>Лупа</label>
+      <label class="check"><input id="optMagnet" type="checkbox" checked>Магнит</label>
+      <label class="check"><input id="optAutoPlace" type="checkbox" checked>Автосторона</label>
+      <label class="check"><input id="optBounds" type="checkbox" checked>Края фото</label>
+      <label class="check"><input id="optElastic" type="checkbox" checked>Резиновая линия</label>
+      <label class="check"><input id="optCrosshair" type="checkbox" checked>Прицел</label>
+    </div></div>
+    <div class="group"><div class="groupTitle">Настройки</div>
+      <div class="rangeRow"><span>Размер плашки</span><input id="tagSize" type="range" min="10" max="500" value="120" step="5"><span class="value" id="tagSizeValue">120%</span></div>
+      <div class="rangeRow"><span>Реакция на зум</span><input id="zoomReact" type="range" min="0" max="100" value="0" step="5"><span class="value" id="zoomReactValue">0%</span></div>
+      <div class="rangeRow"><span>Радиус магнита</span><input id="magnetRadius" type="range" min="10" max="180" value="55" step="5"><span class="value" id="magnetRadiusValue">55</span></div>
+      <div class="rangeRow"><span>Размер лупы</span><input id="loupeSize" type="range" min="80" max="220" value="130" step="5"><span class="value" id="loupeSizeValue">130</span></div>
+    </div>
+    <div class="group"><div class="groupTitle">Поставленные выноски</div><div class="list" id="list"><span class="pill">Пока нет</span></div></div>
+  </div>
+</div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),empty=document.getElementById('empty'),zoomBadge=document.getElementById('zoomBadge'),modeBadge=document.getElementById('modeBadge'),list=document.getElementById('list'),sheet=document.getElementById('sheet');
+let dpr=window.devicePixelRatio||1,W=0,H=0,img=null,imgW=0,imgH=0,scale=1,tx=0,ty=0;
+let items=[],nextId=1,selectedId=null,mode='mono',tagBase=1.2,zoomReact=0,magnetR=55,loupeR=130;
+let opts={loupe:true,magnet:true,autoPlace:true,bounds:true,elastic:true,crosshair:true};
+let pointers=new Map(),gesture=null,drag=null,down=null,loupe=null;
+function resize(){W=innerWidth;H=innerHeight;dpr=devicePixelRatio||1;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+addEventListener('resize',resize);resize();
+document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.getElementById('menuBtn').onclick=()=>sheet.classList.add('open');document.getElementById('collapseBtn').onclick=()=>sheet.classList.remove('open');
+document.getElementById('photoInput').onchange=e=>{let f=e.target.files[0];if(!f)return;let im=new Image();im.onload=()=>{img=im;imgW=im.naturalWidth;imgH=im.naturalHeight;empty.style.display='none';fit()};im.src=URL.createObjectURL(f)};
+document.getElementById('fitBtn').onclick=fit;document.getElementById('clearBtn').onclick=()=>{items=[];nextId=1;selectedId=null;updateList();draw()};
+function setMode(m){mode=m;document.getElementById('modeMono').classList.toggle('active',m==='mono');document.getElementById('modeSplit').classList.toggle('active',m==='split');modeBadge.textContent='Режим: '+(m==='mono'?'монолит':'раздельно')}
+document.getElementById('modeMono').onclick=()=>setMode('mono');document.getElementById('modeSplit').onclick=()=>setMode('split');
+function chk(id,key){document.getElementById(id).onchange=e=>{opts[key]=e.target.checked;draw()}} chk('optLoupe','loupe');chk('optMagnet','magnet');chk('optAutoPlace','autoPlace');chk('optBounds','bounds');chk('optElastic','elastic');chk('optCrosshair','crosshair');
+function rng(id,fn,val,suf){let el=document.getElementById(id),v=document.getElementById(val);el.oninput=()=>{fn(Number(el.value));v.textContent=el.value+suf;draw()}}
+rng('tagSize',v=>tagBase=v/100,'tagSizeValue','%');rng('zoomReact',v=>zoomReact=v/100,'zoomReactValue','%');rng('magnetRadius',v=>magnetR=v,'magnetRadiusValue','');rng('loupeSize',v=>loupeR=v,'loupeSizeValue','');
+function fit(){if(!img)return;scale=Math.min(W/imgW,H/imgH);tx=(W-imgW*scale)/2;ty=(H-imgH*scale)/2;draw()}
+function is(x,y){return{x:tx+x*scale,y:ty+y*scale}} function si(x,y){return{x:(x-tx)/scale,y:(y-ty)/scale}} function cl(v,a,b){return Math.max(a,Math.min(b,v))}
+function ts(){return tagBase*Math.pow(scale,zoomReact)} function dims(){let k=ts();return{k,w:54*k,h:31*k,r:15*k,font:16*k,dot:6*k}}
+function chooseOffset(p){let d=dims(),cs=[{x:62*d.k,y:-42*d.k},{x:-62*d.k-d.w,y:-42*d.k},{x:20*d.k,y:34*d.k},{x:-20*d.k-d.w,y:34*d.k},{x:20*d.k,y:-72*d.k},{x:-20*d.k-d.w,y:-72*d.k}];if(!opts.autoPlace)return cs[0];let best=cs[0],bs=-1e9;for(let o of cs){let b={x:p.x+o.x,y:p.y+o.y,w:d.w,h:d.h},s=insideScore(b)-overlapPenalty(b);if(s>bs){bs=s;best=o}}return best}
+function insideScore(b){let pad=8,s=1000;if(b.x<pad)s-=Math.abs(b.x-pad)*20;if(b.y<pad)s-=Math.abs(b.y-pad)*20;if(b.x+b.w>W-pad)s-=Math.abs(b.x+b.w-(W-pad))*20;if(b.y+b.h>H-pad)s-=Math.abs(b.y+b.h-(H-pad))*20;return s}
+function overlapPenalty(b){let p=0;for(let it of items){if(!it.hit)continue;let h=it.hit.tag,dx=Math.max(0,Math.min(b.x+b.w,h.x+h.w)-Math.max(b.x,h.x)),dy=Math.max(0,Math.min(b.y+b.h,h.y+h.h)-Math.max(b.y,h.y));p+=dx*dy}return p}
+function keep(c){if(!opts.bounds)return;let d=dims(),p=is(c.x,c.y),sx=p.x+c.ox,sy=p.y+c.oy,pad=8;sx=cl(sx,pad,W-d.w-pad);sy=cl(sy,pad,H-d.h-pad);c.ox=sx-p.x;c.oy=sy-p.y}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#0b0b0d';ctx.fillRect(0,0,W,H);if(img){ctx.save();ctx.setTransform(dpr*scale,0,0,dpr*scale,dpr*tx,dpr*ty);ctx.drawImage(img,0,0);ctx.restore();frame()}for(let it of items)drawItem(it);if(loupe&&opts.loupe)drawLoupe(loupe);zoomBadge.textContent=Math.round(scale*100)+'%'}
+function frame(){let a=is(0,0),b=is(imgW,imgH);ctx.save();ctx.strokeStyle='rgba(255,255,255,.25)';ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);ctx.restore()}
+function drawItem(c){keep(c);let d=dims(),p=is(c.x,c.y),x=p.x+c.ox,y=p.y+c.oy,center={x:x+d.w/2,y:y+d.h/2},sel=c.id===selectedId,color=sel?'#2563eb':'#f59e0b';ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=color;ctx.lineWidth=Math.max(2,2.2*d.k);if(opts.elastic&&drag&&drag.item&&drag.item.id===c.id&&drag.magnetHeld)ctx.setLineDash([6*d.k,5*d.k]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(center.x,center.y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=color;ctx.shadowColor='#0008';ctx.shadowBlur=6*d.k;ctx.beginPath();ctx.arc(p.x,p.y,d.dot,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y,d.dot*.42,0,Math.PI*2);ctx.fill();if(mode==='split'){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,d.dot+6,0,Math.PI*2);ctx.stroke()}round(x,y,d.w,d.h,d.r);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.86)';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle=sel?'#fff':'#111';ctx.font=`900 ${d.font}px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(c.id),x+d.w/2,y+d.h/2+1);c.hit={tag:{x,y,w:d.w,h:d.h},point:{x:p.x,y:p.y,r:Math.max(18,d.dot+10)},line:{x1:p.x,y1:p.y,x2:center.x,y2:center.y}};ctx.restore()}
+function round(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function dl(px,py,x1,y1,x2,y2){let A=px-x1,B=py-y1,C=x2-x1,D=y2-y1,dot=A*C+B*D,len=C*C+D*D,t=len?cl(dot/len,0,1):0,x=x1+C*t,y=y1+D*t;return Math.hypot(px-x,py-y)}
+function hit(x,y){for(let i=items.length-1;i>=0;i--){let c=items[i],h=c.hit;if(!h)continue;if(x>=h.tag.x-12&&x<=h.tag.x+h.tag.w+12&&y>=h.tag.y-12&&y<=h.tag.y+h.tag.h+12)return{item:c,part:'tag'};if(Math.hypot(x-h.point.x,y-h.point.y)<=h.point.r)return{item:c,part:'point'};if(dl(x,y,h.line.x1,h.line.y1,h.line.x2,h.line.y2)<=12)return{item:c,part:'line'}}return null}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});down={x:e.clientX,y:e.clientY,moved:false};let h=hit(e.clientX,e.clientY);if(h&&pointers.size===1){selectedId=h.item.id;if(mode==='mono')drag={type:'mono',item:h.item,startX:e.clientX,startY:e.clientY,origOx:h.item.ox,origOy:h.item.oy,magnetHeld:true};else drag={type:h.part==='point'?'point':'tag',item:h.item,startX:e.clientX,startY:e.clientY,origOx:h.item.ox,origOy:h.item.oy,magnetHeld:true};updateLoupe(e.clientX,e.clientY,drag.type==='point'||!drag.magnetHeld);draw();return}if(pointers.size===2){startPinch();drag=null;return}gesture={type:'pan',lastX:e.clientX,lastY:e.clientY}})
+canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=true;if(pointers.size===2&&gesture&&gesture.type==='pinch'){let pts=[...pointers.values()],cx=(pts[0].x+pts[1].x)/2,cy=(pts[0].y+pts[1].y)/2,dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);scale=cl(gesture.startScale*(dist/gesture.startDist),.05,14);tx=cx-gesture.imgX*scale;ty=cy-gesture.imgY*scale;draw();return}if(drag){let c=drag.item;if(drag.type==='tag'){c.ox=drag.origOx+(e.clientX-drag.startX);c.oy=drag.origOy+(e.clientY-drag.startY);drag.magnetHeld=opts.magnet&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<magnetR;if(!drag.magnetHeld){let p=si(e.clientX,e.clientY);c.x=cl(p.x,0,imgW);c.y=cl(p.y,0,imgH)}updateLoupe(e.clientX,e.clientY,!drag.magnetHeld)}if(drag.type==='point'){let p=si(e.clientX,e.clientY);c.x=cl(p.x,0,imgW);c.y=cl(p.y,0,imgH);updateLoupe(e.clientX,e.clientY,true)}if(drag.type==='mono'){let dx=e.clientX-drag.startX,dy=e.clientY-drag.startY,near=opts.magnet&&Math.hypot(dx,dy)<magnetR;drag.magnetHeld=near;if(near){c.ox=drag.origOx+dx;c.oy=drag.origOy+dy}else{let p=si(e.clientX,e.clientY);c.x=cl(p.x,0,imgW);c.y=cl(p.y,0,imgH);c.ox=drag.origOx;c.oy=drag.origOy}updateLoupe(e.clientX,e.clientY,!near)}draw();return}if(gesture&&gesture.type==='pan'&&pointers.size===1&&img){tx+=e.clientX-gesture.lastX;ty+=e.clientY-gesture.lastY;gesture.lastX=e.clientX;gesture.lastY=e.clientY;draw()}})
+canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);if(drag){drag=null;loupe=null;updateList();draw();return}if(down&&!down.moved&&img){let p=si(e.clientX,e.clientY);if(p.x>=0&&p.x<=imgW&&p.y>=0&&p.y<=imgH){let off=chooseOffset(is(p.x,p.y));items.push({id:nextId++,x:p.x,y:p.y,ox:off.x,oy:off.y});selectedId=nextId-1;updateList();draw()}}if(pointers.size===1){let p=[...pointers.values()][0];gesture={type:'pan',lastX:p.x,lastY:p.y}}else gesture=null;down=null;loupe=null})
+canvas.addEventListener('pointercancel',()=>{pointers.clear();gesture=null;drag=null;down=null;loupe=null;draw()})
+function startPinch(){let pts=[...pointers.values()],cx=(pts[0].x+pts[1].x)/2,cy=(pts[0].y+pts[1].y)/2,p=si(cx,cy);gesture={type:'pinch',startDist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),startScale:scale,imgX:p.x,imgY:p.y}}
+function updateLoupe(x,y,cross){loupe={x,y,cross}}
+function drawLoupe(l){let r=loupeR/2,lx=l.x+36,ly=l.y-130;if(lx+r>W-8)lx=l.x-r-36;if(lx-r<8)lx=8+r;if(ly-r<8)ly=l.y+120;if(ly+r>H-8)ly=H-r-8;ctx.save();ctx.beginPath();ctx.arc(lx,ly,r,0,Math.PI*2);ctx.clip();ctx.fillStyle='#111';ctx.fillRect(lx-r,ly-r,r*2,r*2);if(img){let ip=si(l.x,l.y),z=2.8;ctx.save();ctx.translate(lx,ly);ctx.scale(z*scale,z*scale);ctx.drawImage(img,-ip.x,-ip.y);ctx.restore()}ctx.restore();ctx.save();ctx.beginPath();ctx.arc(lx,ly,r,0,Math.PI*2);ctx.strokeStyle='#fffffff2';ctx.lineWidth=3;ctx.stroke();ctx.shadowColor='#0008';ctx.shadowBlur=7;ctx.strokeStyle=l.cross&&opts.crosshair?'#ef4444':'#22c55e';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2.5;if(l.cross&&opts.crosshair){ctx.beginPath();ctx.moveTo(lx-14,ly);ctx.lineTo(lx+14,ly);ctx.moveTo(lx,ly-14);ctx.lineTo(lx,ly+14);ctx.stroke()}else{ctx.beginPath();ctx.arc(lx,ly,5,0,Math.PI*2);ctx.fill()}ctx.restore()}
+function updateList(){list.innerHTML=items.length?items.map(i=>`<span class="pill">Выноска ${i.id}</span>`).join(''):'<span class="pill">Пока нет</span>'}
+draw();
+</script>
+</body>
+</html>
